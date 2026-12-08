@@ -76,6 +76,10 @@ COPY --from=builder /app/docs/content /app/docs/content
 COPY --from=builder /app/prisma /app/prisma
 COPY --from=builder /app/prisma.config.js /app/prisma.config.js
 COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+# COPY preserves host permissions; make sure the entrypoint is executable
+# inside the image regardless of how the repo was checked out (Windows,
+# git with core.fileMode=false, sync tools that strip the +x bit, ...).
+RUN chmod +x /app/docker-entrypoint.sh
 RUN chown -R node:node /app
 USER node
 EXPOSE 3000
