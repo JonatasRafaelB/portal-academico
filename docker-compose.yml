@@ -1,0 +1,92 @@
+# =============================================================================
+# Escola — Docker Compose deployment (production)
+# =============================================================================
+# Services:
+#   app      — Next.js production server (standalone build, non-root)
+#   postgres — PostgreSQL 16 (data in the pg_data volume; NOT exposed to host)
+#   backup   — automated daily Postgres backups (pg_dump -Fc) with retention
+#
+# Configuration and secrets live in `.env` (created by install.ps1 /
+# install.sh). Compose reads `.env` to interpolate `${...}` variables and
+# the app service mounts it into the container so Next.js and the Prisma
+# CLI can load it.
+#
+# Only the application port is published. The database is reachable only
+# inside the Docker network. Volumes persist across container
+# recreation/updates; never delete them.
+# =============================================================================
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: escola-app:latest
+    container_name: escola_app
+    restart: unless-stopped
+    working_dir: /app
+    env_file: .env
+    environment:
+      # Next.js standalone server binds to $HOSTNAME (server.js). Docker sets
+      # HOSTNAME to the container hostname, which would make it bind to a single
+      # IP and break the in-container healthcheck on 127.0.0.1. Force 0.0.0.0
+      # so it listens on all interfaces (localhost + container IP + published port).
+      HOSTNAME: "0.0.0.0"
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      # Host .env is the single source of truth for configuration and secrets.
+      - ./.env:/app/.env:ro
+      # Stored upgrade release zips (admin self-upgrade) — persist across
+      # container recreation.
+      - releases_data:/app/releases
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: escola_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: escolar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: escolar_db
+    # No published ports: the database is only reachable inside the Docker
+    # network (by the app and the backup service).
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U escolar -d escolar_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  backup:
+    image: postgres:16-alpine
+    container_name: escola_backup
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: escolar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: escolar_db
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+    volumes:
+      - backup_data:/var/backups
+      - ./scripts:/scripts:ro
+    command: ["sh", "/scripts/backup-loop.sh"]
+
+volumes:
+  # Application data (PostgreSQL) — persists forever; never delete.
+  pg_data:
+  # Database backups — persists forever; never delete.
+  backup_data:
+  # Stored upgrade release zips — persists across container recreation.
+  releases_data:

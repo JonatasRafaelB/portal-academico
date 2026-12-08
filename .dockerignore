@@ -1,0 +1,23 @@
+# Dependencies & build artifacts — installed/generated inside the Docker build
+node_modules
+.next
+generated
+releases
+
+# Environment files with secrets — never baked into the image; the host
+# `.env` is bind-mounted into the running container at runtime.
+.env
+.env.local
+.env.production
+.env.production.local
+
+# Version control & editor
+.git
+.gitignore
+.vscode
+
+# Logs, temp files, and other local artifacts
+*.log
+tmp_*
+*.tsbuildinfo
+dev-server.log

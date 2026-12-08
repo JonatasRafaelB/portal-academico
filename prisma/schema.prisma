@@ -1,0 +1,212 @@
+// ===================== DATASOURCE & GENERATOR =====================
+// The datasource URL lives in prisma.config.js (v7); only the provider goes here.
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+// ===================== USERS & AUTH =====================
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String?  // hashed (salt:hash) — only present for account holders
+  name      String?
+  role      Role     @default(USER) // USER, STUDENT, COORDINATOR, ADMINISTRATOR
+  isDeleted Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  classes            ClassEnrollment[]   @relation("user_class_assignments")
+  grades             GradeEntry[]
+  attendanceLogs     Attendance[]
+  teacherAssignments TeacherAssignment[]
+}
+
+// ===================== ROLES =====================
+enum Role {
+  USER // Teacher
+  STUDENT // Student (sees only their own grades and averages)
+  COORDINATOR // See-all, edit-all
+  ADMINISTRATOR // Super-admin
+}
+
+// ===================== ACADEMIC YEAR & BISTERS =====================
+model AcademicYear {
+  id       String   @id @default(cuid())
+  code     String // e.g., "2025-2026"
+  name     String // e.g., "Semester Falarações 1"
+  startAt  DateTime
+  endAt    DateTime
+  isActive Boolean  @default(true)
+
+  bimesters Bimester[]
+  classes   Class[]
+  subjects  Subject[]
+}
+
+model Bimester {
+  id             String       @id @default(cuid())
+  academicYearId String
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id])
+  code           String // e.g., "1", "2", "3", "4"
+  name           String // e.g., "Primeiro Bimester"
+  startAt        DateTime
+  endAt          DateTime
+
+  assessments Assessment[]
+  attendances Attendance[]
+}
+
+// ===================== CLASSES & SUBJECTS =====================
+model Class {
+  id             String              @id @default(cuid())
+  academicYearId String
+  code           String // e.g., "MATH101", "BIO202"
+  name           String // e.g., "Matemática 1"
+  academicYear   AcademicYear        @relation(fields: [academicYearId], references: [id])
+  teachers       TeacherAssignment[] @relation("class_teacher_assignments")
+  students       ClassEnrollment[]   @relation("class_student_enrollments")
+  assessments    Assessment[]
+  attendances    Attendance[]
+
+  @@index([academicYearId, code])
+}
+
+model Subject {
+  id             String       @id @default(cuid())
+  name           String // e.g., "Biologia", "Matemática"
+  academicYearId String
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id])
+
+  teacherAssignments TeacherAssignment[]
+  assessments        Assessment[]
+}
+
+// ===================== TEACHER ASSIGNMENTS =====================
+// A teacher is assigned to a (class, subject) pair — the specific subject they
+// teach in that class. A teacher can therefore hold several assignments for the
+// same class (one per subject). A null subjectId means the teacher is assigned
+// to the whole class (no specific subject).
+model TeacherAssignment {
+  id        String   @id @default(cuid())
+  teacherId String
+  teacher   User     @relation(fields: [teacherId], references: [id])
+  classId   String
+  class     Class    @relation("class_teacher_assignments", fields: [classId], references: [id])
+  subjectId String?
+  subject   Subject? @relation(fields: [subjectId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([teacherId, classId, subjectId])
+}
+
+// ===================== STUDENT ENROLLMENTS =====================
+model ClassEnrollment {
+  id        String @id @default(cuid())
+  studentId String
+  student   User   @relation("user_class_assignments", fields: [studentId], references: [id])
+  classId   String
+  class     Class  @relation("class_student_enrollments", fields: [classId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([studentId, classId])
+}
+
+// ===================== GRADES & ASSESSMENTS =====================
+model Assessment {
+  id         String   @id @default(cuid())
+  name       String // e.g., "Teste de Prova"
+  bimesterId String
+  bimester   Bimester @relation(fields: [bimesterId], references: [id])
+  classId    String
+  class      Class    @relation(fields: [classId], references: [id])
+  subjectId  String?
+  subject    Subject? @relation(fields: [subjectId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  grades GradeEntry[]
+}
+
+model GradeEntry {
+  id           String     @id @default(cuid())
+  assessmentId String
+  assessment   Assessment @relation(fields: [assessmentId], references: [id])
+  studentId    String
+  student      User       @relation(fields: [studentId], references: [id])
+
+  assessmentAvg Decimal? // Individual assessment average (calculated)
+  bimesterGrade Decimal // Official manual bimester grade (manual entry)
+  // Final exam grade for the student in this subject. It is a per-student/subject
+  // value that is persisted on the GradeEntry row of the *last bimester* (max
+  // startAt) for that student-subject — that row always exists once all
+  // bimester grades are entered, which is the only case the final exam can be
+  // set. It feeds into the recovery grade (4 bimesters + final = 5 grades).
+  finalExam   Decimal? // Final exam grade (manual entry, part of the recovery grade)
+  passed      Boolean // Computed from bimesterGrade vs threshold
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([studentId, assessmentId])
+}
+
+// ===================== ATTENDANCE =====================
+model Attendance {
+  id         String   @id @default(cuid())
+  studentId  String
+  student    User     @relation(fields: [studentId], references: [id])
+  classId    String
+  class      Class    @relation(fields: [classId], references: [id])
+  bimesterId String
+  bimester   Bimester @relation(fields: [bimesterId], references: [id])
+
+  date    DateTime // Specific attendance date
+  present Boolean // True = present, False = absent
+
+  createdAt DateTime @default(now())
+
+  @@unique([studentId, classId, bimesterId, date])
+}
+
+// ===================== AUDIT LOG (LGPD COMPLIANCE) =====================
+// Generic audit trail: entity identified by entityType/entityId (no model
+// relations, so changes are logged manually on every write).
+model AuditLog {
+  id         String @id @default(cuid())
+  userId     String // User who made the change
+  entityType String // e.g., "GradeEntry", "Attendance", "User"
+  entityId   String // ID of entity changed
+  action     String // CREATE, UPDATE, DELETE, ARCHIVE
+
+  payload   Json // Before/after values for compliance
+  ipAddress String? // Client IP (optional)
+  userAgent String? // User agent (optional)
+
+  createdAt DateTime @default(now())
+}
+
+// ===================== CONFIGURABLE POLICIES =====================
+model SchoolConfig {
+  id               String  @id @default(cuid())
+  passingThreshold Decimal // Default: 6.0
+
+  recoveryRules Json? // Configurable recovery formulas (see Section 5)
+
+  createdAt DateTime @default(now())
+}
+
+// ===================== AUDIT TRAIL INDEXES =====================
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  ARCHIVE
+}
