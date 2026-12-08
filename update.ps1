@@ -37,6 +37,27 @@ function Write-Err([string]$Message) {
     Write-Host "[update] ERRO: $Message" -ForegroundColor Red
 }
 
+# ---------------------------------------------------------------------------
+# 0. Limpeza do workspace
+#    O build em Docker é totalmente autocontido: o `npm ci` roda dentro do
+#    container a partir do lockfile, e o .dockerignore já exclui
+#    node_modules/.next do contexto de build. Esses diretórios no host nunca
+#    são usados pela atualização (e podem ocupar centenas de MB). Remove-se
+#    para manter a pasta limpa. A falha em remover não impede a atualização.
+# ---------------------------------------------------------------------------
+Write-Step "Preparando o workspace..."
+foreach ($dir in @("node_modules", ".next")) {
+    $path = Join-Path $SCRIPT_DIR $dir
+    if (Test-Path $path) {
+        Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue
+        if (Test-Path $path) {
+            Write-Ok "Aviso: $dir não pôde ser removido (a atualização continua)."
+        } else {
+            Write-Ok "Removido $dir (artefato de build, não usado pelo Docker)."
+        }
+    }
+}
+
 # Returns $true when $Url returns HTTP 200 within $TimeoutSec seconds.
 # Uses System.Net.Http.HttpClient (not Invoke-WebRequest): the latter hangs on
 # Next.js production responses (chunked transfer / keep-alive) under

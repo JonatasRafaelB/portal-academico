@@ -40,6 +40,8 @@ docker compose version
 
 > **Não é necessário** instalar Node.js, npm ou PostgreSQL no host — tudo acontece dentro das imagens.
 
+O instalador **não usa `node_modules` nem `.next` do host**: o build roda 100% dentro do Docker, a partir do `package-lock.json` (os próprios diretórios são excluídos do contexto de build pelo `.dockerignore`). Se houver `node_modules` ou `.next` na pasta do repositório — por exemplo, de um `npm install` feito por acidente — o instalador os remove para manter o workspace limpo. Eles só existem dentro da imagem.
+
 ---
 
 ## Instalação

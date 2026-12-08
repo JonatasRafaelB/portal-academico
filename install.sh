@@ -38,6 +38,27 @@ write_ok()   { echo "[install] $*"; }
 write_err()  { echo "[install] ERRO: $*" >&2; }
 
 # ---------------------------------------------------------------------------
+# 0. Limpeza do workspace
+#    O build em Docker é totalmente autocontido: o `npm ci` roda dentro do
+#    container a partir do lockfile, e o .dockerignore já exclui
+#    node_modules/.next do contexto de build. Esses diretórios no host nunca
+#    são usados pela instalação nem pelas atualizações (e podem ocupar
+#    centenas de MB). Remove-se para manter a pasta limpa. A falha em remover
+#    não impede a instalação — apenas avisa.
+# ---------------------------------------------------------------------------
+write_step "Preparando o workspace..."
+for dir in node_modules .next; do
+  if [[ -d "$SCRIPT_DIR/$dir" ]]; then
+    rm -rf "$SCRIPT_DIR/$dir" 2>/dev/null || true
+    if [[ -d "$SCRIPT_DIR/$dir" ]]; then
+      write_ok "Aviso: $dir não pôde ser removido (a instalação continua)."
+    else
+      write_ok "Removido $dir (artefato de build, não usado pelo Docker)."
+    fi
+  fi
+done
+
+# ---------------------------------------------------------------------------
 # 1. Docker deve estar instalado e o daemon rodando
 # ---------------------------------------------------------------------------
 write_step "Verificando Docker..."
