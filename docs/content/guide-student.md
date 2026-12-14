@@ -4,7 +4,7 @@ Como aluno, você acompanha suas **notas**, as **médias** e a **frequência**. 
 
 ## Onde você chega
 
-Após o login, você vai para o **Dashboard**, com os indicadores e gráficos do seu histórico. No menu no topo aparecem: **Início**, **Notas**, **Médias**, **Frequência**. O link **Admin** não aparece para alunos.
+Após o login, você vai para o **Dashboard**, com os indicadores e gráficos do seu histórico. No menu no topo aparecem: **Início**, **Notas**, **Médias**, **Status**, **Frequência**. O link **Admin** não aparece para alunos.
 
 ## O que você pode ver
 
@@ -22,6 +22,10 @@ Após o login, você vai para o **Dashboard**, com os indicadores e gráficos do
 
 ### Médias
 - Selecione o ano letivo e a turma para ver sua média em cada disciplina, sua média geral e o status geral.
+
+### Status
+- Veja em quais disciplinas você está em recuperação ou reprovado.
+- Você só vê o próprio status — nunca o de outros alunos.
 
 ### Frequência
 - Veja os registros de frequência (datas e se você estava presente) e o seu status (Regular, Atenção ou Crítico).

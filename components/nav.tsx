@@ -19,6 +19,7 @@ const LINKS = [
   { href: "/", label: "Início" },
   { href: "/grades", label: "Notas" },
   { href: "/averages", label: "Médias" },
+  { href: "/status", label: "Status" },
   { href: "/attendance", label: "Frequência" },
 ];
 

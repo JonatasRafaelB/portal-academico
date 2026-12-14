@@ -11,7 +11,11 @@ import { prisma } from "@/lib/prisma";
 import { requireUser, authErrorResponse } from "@/auth/authorize";
 import { accessibleClassIds } from "@/lib/role-scope";
 import { getSchoolConfig, SchoolConfigData } from "@/lib/config";
-import { RECOVERY_PASSING_THRESHOLD, RecoveryRules } from "@/lib/domain";
+import {
+  RECOVERY_PASSING_THRESHOLD,
+  RECOVERY_MINIMUM_AVERAGE,
+  RecoveryRules,
+} from "@/lib/domain";
 import { badRequest } from "@/lib/responses";
 
 // Excel column number (1-based) -> letter (A, B, ..., ZZ, ...).
@@ -49,8 +53,8 @@ function uniqueSheetName(base: string, yearCode: string, used: Set<string>): str
 }
 
 // The recovery-grade expression for a subject's grade cells (bimesters + final
-// exam). Mirrors computeRecoveryGrade: a plain average for the default rule, or
-// a weighted mean (SUMPRODUCT) for the weighted rule. `fullRange` is the
+// exam). Mirrors computeRecoveryGrade: a plain average for the "average" rule,
+// or a weighted mean (SUMPRODUCT) for the weighted rule. `fullRange` is the
 // contiguous range b1..FE, used by the average rule.
 function recoveryGradeExpr(
   bimCells: string[],
@@ -64,7 +68,13 @@ function recoveryGradeExpr(
       const w = rules.weights[i];
       return typeof w === "number" && Number.isFinite(w) && w > 0 ? w : 1;
     });
-    return `SUMPRODUCT(${cells.join(",")},${weights.join(",")})/SUM(${weights.join(",")})`;
+    // Blank cells (e.g. a missing final exam or bimester) are excluded from
+    // the weighted mean, mirroring computeRecoveryGrade (which filters out
+    // missing grades before weighting).
+    const cellsExpr = cells.join(",");
+    const blankCells = `IF(ISBLANK(${cellsExpr}),0,${cellsExpr})`;
+    const blankWeights = `IF(ISBLANK(${cellsExpr}),0,${weights.join(",")})`;
+    return `SUMPRODUCT(${blankCells},${blankWeights})/SUM(${blankWeights})`;
   }
   return `AVERAGE(${fullRange})`;
 }
@@ -76,7 +86,8 @@ function avrFormula(bimCells: string[], feCell: string, fullRange: string, rules
 }
 
 // Per-subject status: the same decision logic as computeGradeStatus. "Em
-// andamento" when a bimester grade is missing; without the final exam the
+// andamento" when a bimester grade is missing; the yearly average below 2.5
+// fails the subject outright (no final exam); without the final exam the
 // bimester average is compared to the passing threshold; with the final exam
 // the recovery grade is compared to the recovery threshold (5.0).
 function statusFormula(
@@ -88,7 +99,8 @@ function statusFormula(
   threshold: number
 ): string {
   const recovery = recoveryGradeExpr(bimCells, feCell, fullRange, rules);
-  return `=IF(COUNT(${bimOnlyRange})<${bimCells.length},"Em andamento",IF(ISBLANK(${feCell}),IF(AVERAGE(${bimOnlyRange})>=${threshold},"Aprovado","Recuperação"),IF(${recovery}>=${RECOVERY_PASSING_THRESHOLD},"Aprovado","Reprovado")))`;
+  const bimAverage = `AVERAGE(${bimOnlyRange})`;
+  return `=IF(COUNT(${bimOnlyRange})<${bimCells.length},"Em andamento",IF(${bimAverage}<${RECOVERY_MINIMUM_AVERAGE},"Reprovado",IF(ISBLANK(${feCell}),IF(${bimAverage}>=${threshold},"Aprovado","Recuperação"),IF(${recovery}>=${RECOVERY_PASSING_THRESHOLD},"Aprovado","Reprovado"))))`;
 }
 
 // Overall status for a student, from the per-subject status helper cells:

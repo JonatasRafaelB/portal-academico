@@ -71,7 +71,9 @@ function statusVariant(s: GridRow["status"]) {
 }
 
 // Whether the final-exam cell is editable for a row: all bimester grades must
-// be present AND the student must be in recovery.
+// be present AND the student must be in recovery. A yearly average below
+// 2.5 makes the student "failed" (no final exam allowed), so the cell stays
+// locked in that case.
 function finalExamEditable(row: GridRow): boolean {
   return row.grades.every((g) => g.grade !== null) && row.status === "recovery";
 }
@@ -277,8 +279,9 @@ export function GradesPanel() {
         <CardTitle>Notas por aluno</CardTitle>
         <CardDescription>
           Uma linha por aluno da turma para a disciplina selecionada. Aprovado com
-          média de {grid?.students[0]?.passingThreshold ?? "6"} por bimestre (24 pts) —
-          com exame final, exige 25 pts no total.
+          média de {grid?.students[0]?.passingThreshold ?? "6"} por bimestre (24 pts).
+          Média anual abaixo de 2,5: reprovado (sem exame final). Com exame final, a
+          média final é (2 × média anual + exame final) / 3 — 5,0 aprova, abaixo reprova.
         </CardDescription>
 
         <div className="mt-4 flex flex-wrap items-end gap-4">

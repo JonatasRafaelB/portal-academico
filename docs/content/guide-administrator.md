@@ -4,7 +4,7 @@ O administrador é o papel com **acesso completo**: vê e edita todos os dados d
 
 ## Onde você chega
 
-Após o login, você vai para o **Dashboard** (todas as turmas). No menu no topo aparecem: **Início**, **Notas**, **Médias**, **Frequência** e **Admin**.
+Após o login, você vai para o **Dashboard** (todas as turmas). No menu no topo aparecem: **Início**, **Notas**, **Médias**, **Status**, **Frequência** e **Admin**.
 
 ![Dashboard do coordenador/administrador](/docs/screenshots/07-dashboard-coordinator.png)
 
@@ -14,6 +14,7 @@ Idênticos aos do coordenador — mas com acesso a **todas** as turmas e alunos:
 
 - **Notas** — registrar, editar e exportar as notas de qualquer turma/disciplina.
 - **Médias** — médias de todos os alunos; ordenar e filtrar.
+- **Status** — visão geral, por turma, de quem está em recuperação ou reprovado (com exportação em **xlsx**).
 - **Frequência** — registrar, editar, excluir e exportar.
 
 ## Console administrativo

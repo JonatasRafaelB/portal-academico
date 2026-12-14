@@ -1,6 +1,6 @@
 # Painéis do sistema
 
-O Portal Acadêmico tem quatro painéis principais. Todos respeitam o **escopo do papel** do usuário: cada pessoa só vê os dados a que tem acesso (ex.: um professor só vê as turmas que leciona).
+O Portal Acadêmico tem cinco painéis principais. Todos respeitam o **escopo do papel** do usuário: cada pessoa só vê os dados a que tem acesso (ex.: um professor só vê as turmas que leciona).
 
 ## Dashboard
 
@@ -77,6 +77,19 @@ A página de Médias mostra a média de cada aluno em todas as disciplinas da tu
 - A coluna **Status** resume o aluno: "Aprovado" se todas as disciplinas forem aprovadas; caso contrário, lista as pendências (ex.: "Recuperação em 2 · Reprovado em 1").
 
 ![Painel de Médias](/docs/screenshots/10-averages.png)
+
+## Status
+
+A página de Status resume, por turma, os alunos que estão em recuperação ou reprovados.
+
+- **Coordenador** e **Administrador** — veem todas as turmas da escola.
+- **Professor** — apenas as turmas em que está atribuído.
+- **Aluno** — apenas o próprio status, em todas as turmas em que está matriculado.
+- Para cada aluno aparecem as disciplinas em recuperação e as reprovadas, por nome (ex.: "Em recuperação em: Língua Portuguesa, Espanhol, Química. Reprovado em 3").
+- Um aluno reprovado em mais de 6 disciplinas é mostrado apenas como "Reprovado" (sem lista de disciplinas e sem a linha de recuperação).
+- A lista de disciplinas reprovadas é acionável: o interruptor **Mostrar disciplinas reprovadas** no topo mostra/esconde as listas de todas as turmas, e o rótulo "Reprovado em N" de cada aluno pode ser clicado para expandir/colapsar a lista daquela linha (ex.: "Reprovado em 3" → "Reprovado em Química, Biologia, Sociologia").
+- **Exportar (xlsx)** baixa os status em planilha Excel — disponível apenas para professores, coordenadores e administradores.
+- Só aparecem alunos com pelo menos uma disciplina em recuperação ou reprovada. Disciplinas em andamento são ignoradas.
 
 ## Frequência
 

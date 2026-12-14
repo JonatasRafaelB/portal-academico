@@ -3,6 +3,7 @@
 // Public endpoint: the admin does not exist yet, so there is no session to
 // authenticate against.
 import { prisma } from "@/lib/prisma";
+import { DEFAULT_RECOVERY_RULES } from "@/lib/domain";
 import { hashPassword } from "@/lib/password";
 import { logAudit } from "@/lib/audit";
 import { hasUsers } from "@/lib/init";
@@ -44,13 +45,14 @@ export async function POST(request: Request) {
       },
     });
 
-    // Default school policies (passing threshold 6.0, arithmetic-mean recovery
-    // formula). lib/config.ts already falls back to these defaults when the
-    // row is absent, but persisting it makes the first run explicit.
+    // Default school policies (passing threshold 6.0, recovery formula
+    // (2 × yearly average + final exam) / 3). lib/config.ts already falls
+    // back to these defaults when the row is absent, but persisting it makes
+    // the first run explicit.
     const config = await prisma.schoolConfig.findFirst();
     if (!config) {
       await prisma.schoolConfig.create({
-        data: { passingThreshold: 6.0, recoveryRules: { type: "average" } },
+        data: { passingThreshold: 6.0, recoveryRules: DEFAULT_RECOVERY_RULES },
       });
     }
 

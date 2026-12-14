@@ -45,8 +45,9 @@ interface AveragesData {
   students: StudentRow[];
 }
 
-// Color of a subject cell, keyed by its status (final exam → avg >= 5,
-// otherwise avg >= 6, exactly as computeGradeStatus decides).
+// Color of a subject cell, keyed by its status (yearly avg < 2.5 → failed;
+// with final exam → recovery grade >= 5; otherwise avg >= 6, exactly as
+// computeGradeStatus decides).
 const SUBJECT_STATUS_COLOR: Record<GradeStatus, string> = {
   approved: "text-green-700 dark:text-green-300",
   recovery: "text-amber-700 dark:text-amber-300",

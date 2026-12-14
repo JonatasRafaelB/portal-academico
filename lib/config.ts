@@ -5,7 +5,7 @@
 // keeps working before an administrator sets the policies explicitly.
 import { prisma } from "@/lib/prisma";
 import { BIMESTER_PASSING_THRESHOLD } from "./constants";
-import type { RecoveryRules } from "./domain";
+import { DEFAULT_RECOVERY_RULES, type RecoveryRules } from "./domain";
 
 export interface SchoolConfigData {
   passingThreshold: number;
@@ -20,14 +20,14 @@ export async function getSchoolConfig(): Promise<SchoolConfigData> {
   if (!row) {
     return {
       passingThreshold: DEFAULT_PASSING_THRESHOLD,
-      recoveryRules: { type: "average" },
+      recoveryRules: DEFAULT_RECOVERY_RULES,
     };
   }
   return {
     passingThreshold: Number(row.passingThreshold),
     recoveryRules: row.recoveryRules
       ? (row.recoveryRules as RecoveryRules)
-      : { type: "average" },
+      : DEFAULT_RECOVERY_RULES,
   };
 }
 

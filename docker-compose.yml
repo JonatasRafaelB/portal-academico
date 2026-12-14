@@ -40,9 +40,21 @@ services:
       # Stored upgrade release zips (admin self-upgrade) — persist across
       # container recreation.
       - releases_data:/app/releases
+      # Database backups (pg_dump custom format) — shared with the backup
+      # service so the admin panel can create, list, restore and delete them.
+      # The volume is chowned to the app user (1000) so it can write here.
+      - backup_data:/var/backups
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      # Keep the project's default network (so the app can reach postgres)
+      # AND join the external "proxy" network shared with Nginx Proxy Manager
+      # and cloudflared. This lets NPM reach the app by container name
+      # (escola_app:3000) instead of the host LAN IP. Declared external below
+      # so it is never deleted/created by this stack.
+      - escola_default
+      - proxy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
@@ -82,6 +94,18 @@ services:
       - backup_data:/var/backups
       - ./scripts:/scripts:ro
     command: ["sh", "/scripts/backup-loop.sh"]
+
+networks:
+  # The project's default network (app + postgres + backup live here, ID
+  # a7d144882667). Declared external so it is *reused* (not recreated) and the
+  # app can reference it by name while also joining the "proxy" network.
+  escola_default:
+    external: true
+  # Shared network created by the Nginx Proxy Manager / cloudflared stack.
+  # The app joins it (see `app.networks`) so NPM can proxy to it by container
+  # name. It is external: this stack must never create or delete it.
+  proxy:
+    external: true
 
 volumes:
   # Application data (PostgreSQL) — persists forever; never delete.

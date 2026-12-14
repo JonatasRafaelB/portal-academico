@@ -10,29 +10,38 @@
 import {
   BIMESTER_PASSING_THRESHOLD,
   RECOVERY_PASSING_THRESHOLD,
+  RECOVERY_MINIMUM_AVERAGE,
   ATTENDANCE_WARNING_THRESHOLD,
   ATTENDANCE_CRITICAL_THRESHOLD,
 } from "./constants";
 
 // Re-exported so route handlers and the client can import the thresholds from
 // the domain module in a single place.
-export { BIMESTER_PASSING_THRESHOLD, RECOVERY_PASSING_THRESHOLD } from "./constants";
+export {
+  BIMESTER_PASSING_THRESHOLD,
+  RECOVERY_PASSING_THRESHOLD,
+  RECOVERY_MINIMUM_AVERAGE,
+} from "./constants";
 
 // ---------------------------------------------------------------------------
 // Recovery rule
 // ---------------------------------------------------------------------------
 // The recovery (final) grade formula is configurable per school (see
-// `SchoolConfig.recoveryRules`). The default rule is the arithmetic mean of
-// the student's 5 grades — the 4 bimester grades plus the final assessment
-// grade. The schema stores one GradeEntry per assessment (there is no
-// dedicated "final" bimester), so the 5th value is simply the grade of the
-// final assessment.
+// `SchoolConfig.recoveryRules`). The default rule weights the student's 5
+// grades — the 4 bimester grades plus the final assessment grade — with
+// [1, 1, 1, 1, 2], i.e. (2 × yearly average + final exam) / 3. The schema
+// stores one GradeEntry per assessment (there is no dedicated "final"
+// bimester), so the 5th value is simply the grade of the final assessment.
 export type RecoveryRules =
   | { type: "average" }
   | { type: "weighted"; weights: number[] };
 
-// Default recovery formula: plain arithmetic mean.
-export const DEFAULT_RECOVERY_RULES: RecoveryRules = { type: "average" };
+// Default recovery formula: (2 × yearly average + final exam) / 3 — the
+// weighted mean [1, 1, 1, 1, 2] of the 4 bimester grades plus the final exam.
+export const DEFAULT_RECOVERY_RULES: RecoveryRules = {
+  type: "weighted",
+  weights: [1, 1, 1, 1, 2],
+};
 
 export function computeRecoveryGrade(
   gradeValues: Array<number | null | undefined>,
@@ -62,9 +71,8 @@ export function computeRecoveryGrade(
 }
 
 // Whether the recovery grade clears the recovery threshold (>= threshold).
-// The recovery threshold is fixed by school policy (5.0 per grade — 25 points
-// out of 50 across the 4 bimesters + final exam). Returns `null` when there
-// is no grade to evaluate.
+// The recovery threshold is fixed by school policy (5.0 per grade). Returns
+// `null` when there is no grade to evaluate.
 export function recoveryGradePassed(
   grade: number | null,
   threshold: number = RECOVERY_PASSING_THRESHOLD
@@ -77,16 +85,20 @@ export function recoveryGradePassed(
 // Per-student subject status (used by the grade grid).
 //
 // "inprogress" — not every bimester grade is present yet.
-// Otherwise the status depends on whether the final exam is stored:
-// - Without the final exam: the average of the 4 bimester grades is compared
-//   against the passing threshold (default 6.0 — 24 points out of 40):
-//   "approved" when it reaches the threshold, "recovery" when it is below
-//   (the student must take the final exam to pass).
+// Otherwise the status depends on the yearly average (mean of the bimester
+// grades) and on whether the final exam is stored:
+// - Yearly average below RECOVERY_MINIMUM_AVERAGE (2.5): "failed" — the
+//   student is not eligible for the final exam, regardless of whether a
+//   final exam grade is on record.
+// - Without the final exam: the yearly average is compared against the
+//   passing threshold (default 6.0 — 24 points out of 40): "approved" when
+//   it reaches the threshold, "recovery" when it is below (the student must
+//   take the final exam to pass).
 // - With the final exam: the final outcome is decided. The recovery grade
-//   (4 bimesters + final, i.e. 5 grades) is compared against the recovery
-//   threshold (5.0 — 25 points out of 50): "approved" when it reaches the
-//   threshold, "failed" when it is below. A student with the final exam
-//   never stays in "recovery": below 25 points they have failed the subject.
+//   (default: (2 × yearly average + final exam) / 3) is compared against the
+//   recovery threshold (5.0): "approved" when it reaches the threshold,
+//   "failed" when it is below. A student with the final exam never stays in
+//   "recovery": below the threshold they have failed the subject.
 // ---------------------------------------------------------------------------
 export type GradeStatus = "approved" | "recovery" | "inprogress" | "failed";
 
@@ -103,17 +115,22 @@ export function computeGradeStatus(
     return "inprogress";
   }
 
+  // Recovery-eligibility floor: a yearly average below RECOVERY_MINIMUM_AVERAGE
+  // (2.5) fails the subject outright — no final exam is allowed.
+  const average = filled.reduce((acc, v) => acc + v, 0) / filled.length;
+  if (average < RECOVERY_MINIMUM_AVERAGE) return "failed";
+
   const hasFinalExam = typeof finalExam === "number" && Number.isFinite(finalExam);
   if (!hasFinalExam) {
     // Normal rule: the average of the bimester grades must reach the passing
     // threshold (default 6.0 -> 24 points across the 4 bimesters).
-    const average = filled.reduce((acc, v) => acc + v, 0) / filled.length;
     return average >= threshold ? "approved" : "recovery";
   }
 
-  // Final-exam rule: with the final exam the student needs 25 points in total
-  // (average of 5.0 across the 4 bimesters + final exam). Below that the
-  // subject is failed — the recovery phase is over.
+  // Final-exam rule: with the final exam the recovery grade (default:
+  // (2 × yearly average + final exam) / 3) is compared against the recovery
+  // threshold (5.0): "approved" when it reaches it, "failed" when it is
+  // below — the recovery phase is over.
   const recoveryGrade = computeRecoveryGrade([...filled, finalExam], rules);
   const passed = recoveryGradePassed(recoveryGrade, RECOVERY_PASSING_THRESHOLD);
   if (passed === null) return "inprogress";

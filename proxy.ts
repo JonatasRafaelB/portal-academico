@@ -17,7 +17,7 @@ import type { NextProxy, NextRequest } from "next/server";
 //
 // The page-level session checks are kept as defense-in-depth, and the API
 // routes enforce their own authorization (intentionally not matched here).
-const PROTECTED_PATHS = ["/", "/grades", "/averages", "/attendance", "/admin", "/docs"];
+const PROTECTED_PATHS = ["/", "/grades", "/averages", "/status", "/attendance", "/admin", "/docs"];
 
 export const proxy: NextProxy = async (request: NextRequest) => {
   const pathname = request.nextUrl.pathname;
@@ -32,5 +32,5 @@ export const proxy: NextProxy = async (request: NextRequest) => {
 };
 
 export const config = {
-  matcher: ["/", "/grades", "/averages", "/attendance", "/admin", "/docs"],
+  matcher: ["/", "/grades", "/averages", "/status", "/attendance", "/admin", "/docs"],
 };

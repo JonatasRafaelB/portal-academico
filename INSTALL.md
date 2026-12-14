@@ -194,10 +194,26 @@ docker compose run --rm backup sh /scripts/restore.sh /var/backups/escola_backup
 
 ## Atrás de proxy reverso / Cloudflare (HTTPS)
 
-A aplicação escuta em `3000` na rede Docker; o proxy faz o reencaminhamento para `http://localhost:3000` (upstream). Configure:
+A aplicação escuta em `3000` na rede Docker. O proxy (Nginx Proxy Manager) e o Cloudflare Tunnel encaminham o tráfego para o **nome do container** `escola_app:3000`, **não** para o IP do host nem para `localhost`. Para isso funcionar, o container `app` precisa estar na mesma rede do proxy.
 
-- **Nginx Proxy Manager**: servidor de origem `http://localhost:3000` (ou IP do host) com proxy TLS; aponte para a porta publicada.
-- **Cloudflare Tunnel**: origem `http://localhost:3000`.
+### Rede compartilhada (obrigatória)
+
+O `docker-compose.yml` já declara que o serviço `app` está nas redes `escola_default` (para falar com o `postgres`) e `proxy` (compartilhada com o Nginx Proxy Manager e o cloudflared). A rede `proxy` é marcada como `external`: ela é criada pelo stack do NPM e este stack nunca a cria nem apaga.
+
+> ⚠️ **Não** use o IP do host (ex.: `192.168.x.x:3000`) nem `localhost:3000` como alvo do proxy. O Docker Desktop (WSL2) expõe as portas publicadas apenas no loopback (`127.0.0.1`), então o IP da LAN **não** é alcançável a partir do container do NPM — isso gera 502. Use sempre o nome do container `escola_app` na rede `proxy`.
+
+### Nginx Proxy Manager
+
+1. Crie um **Proxy Host** com o domínio público (ex.: `mamede.rafaelb.com.br`).
+2. Alvo: `escola_app` na porta `3000`.
+3. Ative **Trust forwarded protocol** (em *Advanced*). O Cloudflare Tunnel entrega HTTP puro ao NPM com o header `X-Forwarded-Proto: https`; sem essa opção o NPM redireciona `http → https` em loop (301 infinito).
+4. Anexe o certificado do domínio e mantenha *Force SSL* ativo (o NPM serve o TLS).
+
+### Cloudflare Tunnel
+
+O tunnel entrega **HTTP puro** para `escola_app:3000` (rede `proxy`). O TLS é terminado pelo NPM, não pelo app.
+
+### `NEXTAUTH_URL`
 
 Depois, defina `NEXTAUTH_URL` para a URL pública:
 
@@ -207,7 +223,9 @@ Depois, defina `NEXTAUTH_URL` para a URL pública:
 # NEXTAUTH_URL=https://seu-dominio.com
 ```
 
-Isso faz o NextAuth emitir cookies com `Secure` (obrigatório para HTTPS). Não é necessário nenhum outro ajuste — a aplicação não precisa saber do proxy.
+> **Importante**: `NEXTAUTH_URL` é lido no startup do container. Se você mudar o valor no `.env`, **recrie** o container para o NextAuth usar a nova URL — apenas `restart` não atualiza. Use `docker compose up -d --force-recreate app` (o instalador/atualizador já recria). Senão, o NextAuth continua usando `http://localhost:3000` e o login redireciona o navegador para o seu `localhost` (e falha).
+
+Isso faz o NextAuth emitir cookies com `Secure` e os callbacks apontarem para `https://seu-dominio.com`. Não é necessário nenhum outro ajuste na aplicação.
 
 ---
 
@@ -218,6 +236,9 @@ Isso faz o NextAuth emitir cookies com `Secure` (obrigatório para HTTPS). Não 
 | `docker compose build` falha | Confira os logs acima do erro; verifique `docker compose logs` após o build. |
 | App não responde em `/login` | `docker compose logs app` — verifique se o Postgres subiu (`docker compose logs escola_postgres` deve mostrar `database is ready`). |
 | `ECONNREFUSED` no banco | O container `postgres` está subindo; espere o healthcheck ou `docker compose up -d` de novo. |
+| 502 no proxy (NPM) | O alvo do proxy aponta para o IP do host/`localhost`, que não é alcançável do container do NPM. Aponte para `escola_app:3000` e garanta que o app está na rede `proxy`. |
+| 301 infinito / redirect loop para HTTPS | O NPM não confia em `X-Forwarded-Proto`. Ative *Trust forwarded protocol* no proxy host (o tunnel entrega HTTP puro). |
+| Login cai no navegador para `localhost:3000` | `NEXTAUTH_URL` não é o URL público (ou o container não foi recriado após editar o `.env`). Defina `NEXTAUTH_URL=https://…` e `docker compose up -d --force-recreate app`. |
 | Login falha após mudar de porta | Atualize `NEXTAUTH_URL` no `.env` para a nova porta/URL e `.\manage.ps1 restart`. |
 | Migrations pendentes não aplicadas | O app aplica no startup; force com `docker compose restart app`. |
 | Porta 3000 em uso | Pare o processo (dev server) ou use `-Port <n>` / `--port <n>`. |

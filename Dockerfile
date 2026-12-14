@@ -61,6 +61,10 @@ RUN node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.
     rm -f package-lock.json && \
     npm install --omit=dev --no-audit --no-fund --no-package-lock --loglevel=error && \
     rm -rf node_modules/@types
+# PostgreSQL 16 client tools (pg_dump / pg_restore) so the app can create and
+# restore database backups from the admin panel. The version must match the
+# server (postgres:16) to keep the backup format compatible.
+RUN apk add --no-cache postgresql16-client
 # Only the files required to run the application:
 COPY --from=builder /app/public ./public
 # Static assets (JS chunks, CSS, fonts/media) live in .next/static — this is

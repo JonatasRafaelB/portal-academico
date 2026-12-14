@@ -4,7 +4,7 @@ Como professor, você acompanha e registra as **notas** e a **frequência** das 
 
 ## Onde você chega
 
-Após o login, você vai para o **Dashboard**, que mostra os indicadores e gráficos das suas turmas. No menu no topo aparecem: **Início**, **Notas**, **Médias**, **Frequência**. O link **Admin** não aparece para professores.
+Após o login, você vai para o **Dashboard**, que mostra os indicadores e gráficos das suas turmas. No menu no topo aparecem: **Início**, **Notas**, **Médias**, **Status**, **Frequência**. O link **Admin** não aparece para professores.
 
 ## O que você pode fazer
 
@@ -27,6 +27,12 @@ Após o login, você vai para o **Dashboard**, que mostra os indicadores e gráf
 - Ordene as colunas e filtre quais disciplinas aparecer.
 
 ![Painel de Médias](/docs/screenshots/10-averages.png)
+
+### Status
+- Veja os alunos em recuperação e reprovados das turmas que leciona, com as disciplinas afetadas.
+- A lista de disciplinas reprovadas pode ser expandida/colapsada por aluno, ou escondida de todas as turmas com o interruptor no topo.
+- Exporte os status em **xlsx**.
+- Apenas os alunos com pelo menos uma disciplina em recuperação ou reprovada aparecem.
 
 ### Frequência
 - Registre a frequência dos alunos (aluno, turma, bimestre, data e presente/ausente).

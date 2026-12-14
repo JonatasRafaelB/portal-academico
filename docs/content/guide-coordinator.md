@@ -6,7 +6,7 @@ Como coordenador, você tem visão de **todas as turmas e alunos** da escola. Al
 
 ## Onde você chega
 
-Após o login, você vai para o **Dashboard**, que mostra todas as turmas da escola. No menu no topo aparecem: **Início**, **Notas**, **Médias**, **Frequência** e **Admin**.
+Após o login, você vai para o **Dashboard**, que mostra todas as turmas da escola. No menu no topo aparecem: **Início**, **Notas**, **Médias**, **Status**, **Frequência** e **Admin**.
 
 ![Dashboard do coordenador](/docs/screenshots/07-dashboard-coordinator.png)
 
@@ -16,6 +16,7 @@ Você vê e edita todos os dados da escola (todas as turmas):
 
 - **Notas** — registre e corrija as notas bimestrais e o exame final de qualquer turma/disciplina; exporte em xlsx.
 - **Médias** — veja as médias de todos os alunos de qualquer turma; ordene e filtre.
+- **Status** — veja, por turma, os alunos em recuperação e reprovados e as disciplinas afetadas (com exportação em **xlsx**).
 - **Frequência** — registre, edite e exclua frequências de qualquer turma; exporte em xlsx.
 
 ## Console administrativo

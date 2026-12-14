@@ -16,6 +16,7 @@ import { AuditLogPanel } from "./audit-log-panel";
 import { ConfigPanel } from "./config-panel";
 import { ImportPanel } from "./import-panel";
 import { UpgradePanel } from "./upgrade-panel";
+import { BackupsPanel } from "./backups-panel";
 import type { Role } from "@/generated/prisma/enums";
 
 const TABS = [
@@ -39,6 +40,7 @@ export function AdminConsole({ role }: { role: Role }) {
           ...TABS,
           { id: "config", label: "Configurações" },
           { id: "audit", label: "Auditoria" },
+          { id: "backups", label: "Backups" },
           { id: "upgrade", label: "Atualizar" },
         ]
       : TABS;
@@ -76,6 +78,7 @@ export function AdminConsole({ role }: { role: Role }) {
         {active === "users" && <UsersPanel />}
         {active === "config" && <ConfigPanel />}
         {active === "audit" && <AuditLogPanel />}
+        {active === "backups" && <BackupsPanel />}
         {active === "upgrade" && <UpgradePanel />}
       </div>
     </div>
