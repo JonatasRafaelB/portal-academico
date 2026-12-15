@@ -323,6 +323,7 @@ export function GradesPanel() {
 
   const exportParams = new URLSearchParams();
   if (classId) exportParams.set("classId", classId);
+  if (subjectId) exportParams.set("subjectId", subjectId);
   const exportUrl = exportParams.toString()
     ? `/api/grades/export?${exportParams.toString()}`
     : "/api/grades/export";

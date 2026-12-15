@@ -102,6 +102,15 @@ export function recoveryGradePassed(
 // ---------------------------------------------------------------------------
 export type GradeStatus = "approved" | "recovery" | "inprogress" | "failed";
 
+// pt-BR labels for the grade status, shared by the UI, the API responses and
+// the XLSX export (status formula + conditional formatting).
+export const GRADE_STATUS_LABELS: Record<GradeStatus, string> = {
+  approved: "Aprovado",
+  recovery: "Recuperação",
+  inprogress: "Em andamento",
+  failed: "Reprovado",
+};
+
 export function computeGradeStatus(
   bimesterGrades: Array<number | null | undefined>,
   finalExam: number | null | undefined,
