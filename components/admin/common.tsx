@@ -19,9 +19,17 @@ export function formatDate(iso: string | null | undefined): string {
   });
 }
 
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export interface ListResponse<T> {
   ok: true;
   data: T[];
+  meta?: PaginationMeta;
 }
 
 /**

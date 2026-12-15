@@ -16,6 +16,7 @@ import {
   FormField,
   api,
   formatDate,
+  PaginationMeta,
 } from "./common";
 
 interface AuditEntry {
@@ -47,6 +48,9 @@ function entityLabel(entityType: string): string {
   return ENTITY_TYPES.find((t) => t.value === entityType)?.label ?? entityType;
 }
 
+// Items per page for the audit log list.
+const PAGE_SIZE = 50;
+
 function actionVariant(action: string): "success" | "warning" | "danger" | "neutral" {
   if (action === "CREATE") return "success";
   if (action === "UPDATE") return "warning";
@@ -60,17 +64,24 @@ export function AuditLogPanel() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<PaginationMeta>({ total: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 0 });
   const [expanded, setExpanded] = useState<AuditEntry | null>(null);
 
   useEffect(() => {
-    api<AuditEntry>("/api/audit-logs" + (filter ? `?entityType=${filter}` : ""))
+    const params = new URLSearchParams();
+    if (filter) params.set("entityType", filter);
+    params.set("page", String(page));
+    params.set("pageSize", String(PAGE_SIZE));
+    api<AuditEntry>("/api/audit-logs?" + params.toString())
       .then((res) => {
         setEntries(res.data);
+        if (res.meta) setMeta(res.meta);
         setMessage(null);
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [filter]);
+  }, [filter, page]);
 
   return (
     <div>
@@ -81,7 +92,10 @@ export function AuditLogPanel() {
         <FormField label="Entidade">
           <Select
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              setPage(1);
+            }}
           >
             <option value="">Todas as entidades</option>
             {ENTITY_TYPES.map((t) => (
@@ -136,6 +150,30 @@ export function AuditLogPanel() {
             ))}
           </TableBody>
         </Table>
+      )}
+
+      {!loading && meta.totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-between">
+          <Button
+            variant="ghost"
+            className="px-3 py-1 text-xs"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page <= 1}
+          >
+            Anterior
+          </Button>
+          <p className="text-sm text-muted-foreground">
+            Página {meta.page} de {meta.totalPages} — {meta.total} registro(s)
+          </p>
+          <Button
+            variant="ghost"
+            className="px-3 py-1 text-xs"
+            onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))}
+            disabled={page >= meta.totalPages}
+          >
+            Próxima
+          </Button>
+        </div>
       )}
 
       <Dialog
