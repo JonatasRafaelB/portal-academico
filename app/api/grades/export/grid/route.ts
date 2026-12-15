@@ -186,7 +186,7 @@ async function buildClassWorksheet(
   for (const e of entries) {
     entryMap.set(`${e.studentId}::${e.assessmentId}`, {
       bimesterGrade: Number(e.bimesterGrade),
-      finalExam: e.finalExam ? Number(e.finalExam) : null,
+      finalExam: e.finalExam === null ? null : Number(e.finalExam),
     });
   }
 

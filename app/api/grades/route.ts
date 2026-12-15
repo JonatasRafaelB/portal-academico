@@ -1,7 +1,7 @@
 // Grades API — list (GET) and create (POST).
 // Role-based: teachers see/edit only their own classes; coordinators and
 // administrators see and edit all. Writes are audited (LGPD).
-import { prisma, isPrismaError } from "@/lib/prisma";
+import { prisma, isPrismaError, isPrismaTransientError } from "@/lib/prisma";
 import { requireUser, authErrorResponse } from "@/auth/authorize";
 import {
   accessibleClassSubjectPairs,
@@ -11,7 +11,7 @@ import {
 import { logAudit } from "@/lib/audit";
 import { gradeCreateSchema } from "@/lib/schemas";
 import { getSchoolConfig } from "@/lib/config";
-import { ok, created, badRequest, notFound, conflict, okPaginated } from "@/lib/responses";
+import { ok, created, badRequest, notFound, conflict, internal, okPaginated } from "@/lib/responses";
 import { AuditAction } from "@/generated/prisma/enums";
 
 // Shared grade select for rich list responses.
@@ -169,6 +169,9 @@ export async function POST(request: Request) {
     if (err instanceof Error && "status" in err) return authErrorResponse(err as any);
     if (isPrismaError(err, ["P1009", "P2002"])) {
       return conflict("Nota já registrada para este aluno e avaliação.");
+    }
+    if (isPrismaTransientError(err)) {
+      return internal("Não foi possível salvar. Tente novamente.");
     }
     throw err;
   }

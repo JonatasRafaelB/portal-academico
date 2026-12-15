@@ -4,7 +4,7 @@
 // only ever sees their own classes.
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -92,6 +92,20 @@ export function GradesPanel() {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [cellError, setCellError] = useState<Record<string, string>>({});
 
+  // Save retries: one pending timer per cell key, plus a generation counter
+  // that invalidates a pending retry when the cell is edited or cleared again
+  // before the retry fires.
+  const retryTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const saveGenerations = useRef<Record<string, number>>({});
+
+  // Cancel any pending save retries (grid changed or the component unmounts).
+  const cancelPendingRetries = () => {
+    Object.values(retryTimers.current).forEach((id) => clearTimeout(id));
+    retryTimers.current = {};
+  };
+
+  useEffect(() => () => cancelPendingRetries(), []);
+
   // Load dropdown options.
   useEffect(() => {
     (async () => {
@@ -136,7 +150,8 @@ export function GradesPanel() {
         return;
       }
       setGrid(body.data as GridData);
-      // Reset any stale drafts when the grid changes.
+      // Reset any stale drafts (and pending retries) when the grid changes.
+      cancelPendingRetries();
       setDraft({});
       setCellError({});
     } catch {
@@ -199,7 +214,11 @@ export function GradesPanel() {
       body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => null) as { ok?: boolean; error?: string };
-    if (!res.ok || !data?.ok) {
+    // A 409 on create means the entry already exists — the first attempt went
+    // through and the response was lost. The value is persisted, so treat it
+    // as a success (avoids a "stuck" cell that keeps returning a conflict).
+    const createConflict = !gradeId && res.status === 409;
+    if (!createConflict && (!res.ok || !data?.ok)) {
       return false;
     }
     applyGridChange(studentId, (row) => ({
@@ -235,11 +254,49 @@ export function GradesPanel() {
     });
   };
 
+  // Start a new save attempt for a cell: invalidates any pending retry so a
+  // stale retry can never write an old value over the user's newer edit.
+  const bumpGeneration = (key: string) => {
+    saveGenerations.current[key] = (saveGenerations.current[key] ?? 0) + 1;
+    const id = retryTimers.current[key];
+    if (id !== undefined) {
+      clearTimeout(id);
+      delete retryTimers.current[key];
+    }
+  };
+
+  // Retry a failed save once, after a short delay (to let a network blip
+  // recover). On success the error disappears and the value is committed to
+  // the grid (status badge recomputed); on failure the error stays and the
+  // teacher can retry by blurring the cell again — the value stays in the
+  // field, so nothing is lost.
+  const scheduleRetry = (key: string, value: number, save: (v: number) => Promise<boolean>) => {
+    setCellError((e) => ({ ...e, [key]: "Não foi possível salvar. Retentando..." }));
+    const generation = saveGenerations.current[key];
+    const id = setTimeout(async () => {
+      // Bail out if the cell was edited or cleared while we were retrying.
+      if (saveGenerations.current[key] !== generation) return;
+      try {
+        const ok = await save(value);
+        if (ok) {
+          clearDraft(key);
+          setCellError((e) => ({ ...e, [key]: "" }));
+        } else {
+          setCellError((e) => ({ ...e, [key]: "Não foi possível salvar. Tente novamente." }));
+        }
+      } catch {
+        setCellError((e) => ({ ...e, [key]: "Não foi possível salvar. Tente novamente." }));
+      }
+    }, 1500);
+    retryTimers.current[key] = id;
+  };
+
   // Shared blur handler for inline-editable cells.
   const onCellBlur = async (key: string, raw: string, current: number | null, save: (v: number) => Promise<boolean>) => {
     const trimmed = raw.trim();
     if (trimmed === "") {
       // Empty: revert to the committed value (we don't delete by clearing).
+      bumpGeneration(key);
       clearDraft(key);
       return;
     }
@@ -253,12 +310,14 @@ export function GradesPanel() {
       clearDraft(key);
       return;
     }
+    bumpGeneration(key);
     setCellError((e) => ({ ...e, [key]: "" }));
     try {
       const ok = await save(value);
       if (ok) clearDraft(key);
+      else scheduleRetry(key, value, save);
     } catch {
-      setCellError((e) => ({ ...e, [key]: "Não foi possível salvar." }));
+      scheduleRetry(key, value, save);
     }
   };
 

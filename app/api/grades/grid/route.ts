@@ -5,7 +5,7 @@
 // grade and the grade status (approved / recovery / inprogress / failed).
 // Role-scoped:
 // teachers only their own classes; coordinators/administrators see all.
-import { prisma } from "@/lib/prisma";
+import { prisma, isPrismaTransientError } from "@/lib/prisma";
 import { requireUser, authErrorResponse } from "@/auth/authorize";
 import { accessibleClassSubjectPairs, isClassSubjectAccessible } from "@/lib/role-scope";
 import {
@@ -14,7 +14,7 @@ import {
   GradeStatus,
 } from "@/lib/domain";
 import { getSchoolConfig } from "@/lib/config";
-import { ok, badRequest, notFound } from "@/lib/responses";
+import { ok, badRequest, notFound, internal } from "@/lib/responses";
 
 export async function GET(request: Request) {
   try {
@@ -91,7 +91,7 @@ export async function GET(request: Request) {
       entryMap.set(`${e.studentId}::${e.assessmentId}`, {
         id: e.id,
         bimesterGrade: Number(e.bimesterGrade),
-        finalExam: e.finalExam ? Number(e.finalExam) : null,
+        finalExam: e.finalExam === null ? null : Number(e.finalExam),
       });
     }
 
@@ -115,11 +115,9 @@ export async function GET(request: Request) {
       const lastEntry = lastAssessmentId
         ? entryMap.get(`${s.id}::${lastAssessmentId}`)
         : undefined;
-      const finalExam = lastEntry
-        ? lastEntry.finalExam
-          ? Number(lastEntry.finalExam)
-          : null
-        : null;
+      // `lastEntry.finalExam` is already normalized to `number | null` above —
+      // an explicit null check so a stored 0.0 is not lost to truthiness.
+      const finalExam = lastEntry ? lastEntry.finalExam : null;
       const finalExamGradeId = lastEntry ? lastEntry.id : null;
 
       const recoveryGrade = computeRecoveryGrade(
@@ -156,6 +154,9 @@ export async function GET(request: Request) {
     });
   } catch (err) {
     if (err instanceof Error && "status" in err) return authErrorResponse(err as any);
+    if (isPrismaTransientError(err)) {
+      return internal("Não foi possível carregar as notas. Tente novamente.");
+    }
     throw err;
   }
 }

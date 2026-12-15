@@ -1,13 +1,13 @@
 // Grades API — update (PUT) and delete (DELETE) a single grade entry.
 // Role-based: teachers edit only their own classes; coordinators/administrators
 // edit all. Writes are audited (LGPD).
-import { prisma, isPrismaError } from "@/lib/prisma";
+import { prisma, isPrismaError, isPrismaTransientError } from "@/lib/prisma";
 import { requireUser, authErrorResponse } from "@/auth/authorize";
 import { accessibleClassSubjectPairs, isClassSubjectAccessible } from "@/lib/role-scope";
 import { logAudit } from "@/lib/audit";
 import { gradeUpdateSchema } from "@/lib/schemas";
 import { getSchoolConfig } from "@/lib/config";
-import { ok, badRequest, notFound } from "@/lib/responses";
+import { ok, badRequest, notFound, internal } from "@/lib/responses";
 import { AuditAction } from "@/generated/prisma/enums";
 
 const gradeSelect = {
@@ -133,6 +133,9 @@ export async function PUT(request: Request, { params }: RouteContext) {
     if (isPrismaError(err, "P2025")) {
       return notFound("Nota não encontrada.");
     }
+    if (isPrismaTransientError(err)) {
+      return internal("Não foi possível salvar. Tente novamente.");
+    }
     throw err;
   }
 }
@@ -174,6 +177,9 @@ export async function DELETE(request: Request, { params }: RouteContext) {
     if (err instanceof Error && "status" in err) return authErrorResponse(err as any);
     if (isPrismaError(err, "P2025")) {
       return notFound("Nota não encontrada.");
+    }
+    if (isPrismaTransientError(err)) {
+      return internal("Não foi possível salvar. Tente novamente.");
     }
     throw err;
   }

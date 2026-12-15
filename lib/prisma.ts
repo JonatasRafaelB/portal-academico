@@ -33,3 +33,15 @@ export function isPrismaError(err: unknown, code: string | string[]): boolean {
   if (!actual) return false;
   return Array.isArray(code) ? code.includes(actual) : code === actual;
 }
+
+// Prisma error codes for transient connection problems: database unreachable
+// (P1001), socket timeout (P1008), server closed the connection (P1017),
+// connection pool exhaustion (P2037) and transaction write conflict (P2034).
+// With @prisma/adapter-pg these are the codes reported for those failures.
+// They are worth retrying on the client side and surfacing to the user as
+// "try again" instead of a raw internal error.
+export const TRANSIENT_PRISMA_CODES = ["P1001", "P1008", "P1017", "P2037", "P2034"];
+
+export function isPrismaTransientError(err: unknown): boolean {
+  return isPrismaError(err, TRANSIENT_PRISMA_CODES);
+}
