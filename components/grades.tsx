@@ -70,12 +70,23 @@ function statusVariant(s: GridRow["status"]) {
   return "neutral";
 }
 
-// Whether the final-exam cell is editable for a row: all bimester grades must
-// be present AND the student must be in recovery. A yearly average below
+// Whether the final-exam cell is editable for a row: the final exam only
+// decides the outcome when the student would be in recovery without it. In
+// that case the cell must stay editable — including after the final exam
+// itself approved (or failed) the student — so a mistaken grade can still be
+// corrected. All bimester grades must be present, and a yearly average below
 // 2.5 makes the student "failed" (no final exam allowed), so the cell stays
 // locked in that case.
-function finalExamEditable(row: GridRow): boolean {
-  return row.grades.every((g) => g.grade !== null) && row.status === "recovery";
+function finalExamEditable(row: GridRow, rules: RecoveryRules): boolean {
+  const bimesterGrades = row.grades.map((g) => g.grade);
+  if (!bimesterGrades.every((g) => g !== null)) return false;
+  const statusWithoutFinal = computeGradeStatus(
+    bimesterGrades,
+    null,
+    row.passingThreshold,
+    rules
+  );
+  return statusWithoutFinal === "recovery";
 }
 
 export function GradesPanel() {
@@ -440,7 +451,7 @@ export function GradesPanel() {
                       );
                     })}
                     <TableCell>
-                      {finalExamEditable(row) ? (
+                      {finalExamEditable(row, grid.recoveryRules ?? DEFAULT_RECOVERY_RULES) ? (
                         <>
                           <div className="w-16">
                             <Input
